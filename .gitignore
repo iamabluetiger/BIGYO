@@ -14,3 +14,6 @@ ngrok.yml
 # Generated Netlify build and local CLI state
 dist/
 .netlify/
+
+# Local npm dependencies
+node_modules/

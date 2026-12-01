@@ -1235,7 +1235,10 @@ async function boot(){
  if(!SERVER){nextQuestion();render();return;}
  ready=false;$('header-balance').textContent='— P';
  $('main').innerHTML='<div class="empty"><h2>내 기록을 불러오는 중</h2><p>곧 비교를 시작할 수 있어요.</p></div>';
- try{applyServerState(await api('/api/session'+(new URLSearchParams(location.search).get('ref')?'?ref='+encodeURIComponent(new URLSearchParams(location.search).get('ref')):''),{}));clearTimeout(toastTimer);$('toast').classList.remove('visible');ready=true;view='feed';nextQuestion();render();}
+ const incoming=new URLSearchParams(location.search), sessionParams=new URLSearchParams();
+ if(incoming.get('ref'))sessionParams.set('ref',incoming.get('ref'));
+ if(incoming.get('bigyo_qa')==='1')sessionParams.set('bigyo_qa','1');
+ try{applyServerState(await api('/api/session'+(sessionParams.size?'?'+sessionParams:''),{}));clearTimeout(toastTimer);$('toast').classList.remove('visible');ready=true;view='feed';nextQuestion();render();}
  catch(error){$('main').innerHTML='<div class="empty"><h2>서버에 연결하지 못했어요</h2><p>연결 후 다시 시도해 주세요.</p><button class="primary" data-action="retry">다시 연결하기</button></div>';toast(error.message);}
 }
 boot();

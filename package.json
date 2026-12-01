@@ -1,0 +1,8 @@
+{
+  "name": "bigyo-final",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {"node": ">=22.12.0"},
+  "scripts": {"build": "node scripts/build-site.mjs", "test": "node --test scripts/*.test.mjs"},
+  "dependencies": {"@netlify/blobs": "11.1.12"}
+}
