@@ -3,6 +3,24 @@
 A/B 카드를 스와이프로 고르고, 선택 결과와 포인트를 비교하는 웹 앱입니다.
 HTML/CSS/JavaScript 화면과 FastAPI API, SQLite 데이터베이스로 구성했습니다.
 
+## 평가자를 위한 3분 데모
+
+1. 아래 **실행** 절차로 서버를 시작합니다. 로컬 실행과 테스트에는 로그인·유료 API·인증키가 필요 없습니다.
+2. 브라우저에서 카드를 한 번 선택합니다. 1,000P에서 1,020P로 바뀌고 A/B 비율이 나타납니다(보너스 없는 새 세션). 내역을 열고 새로고침해 기록이 유지되는지 확인합니다.
+3. 포인트 페이지에서 초대 링크를 복사해 **다른 브라우저의 새 세션**으로 엽니다. 친구가 첫 카드를 고른 뒤 원래 브라우저로 돌아가 새로고침하면 5분간 카드당 30P로 표시됩니다. 현금 출금은 구현 범위가 아닙니다.
+
+### 어떤 DB인가요?
+
+기말 서비스의 원장은 **SQLite**입니다. 앱이 Google Sheets에 투표를 기록하지 않습니다. 제출용 시트는 **중간 버전의 맞춤 비교 요청 버튼 실험**을 검산하기 위한 공개용 집계본입니다. 원본 방문 로그, 운영 DB, 세션 정보는 제출하지 않습니다. 2/61(3.28%), 단측 정확 이항검정 p=0.0491입니다. 로그 순서를 요구하면 2/60, p=0.0530으로 결론이 달라집니다. 반복 조회한 탐색 결과이며 기말 카드 수요나 수익성의 증거가 아닙니다.
+
+집계에서 이항검정을 다시 계산하려면 Node.js 22 이상에서 다음 명령을 실행합니다.
+
+```sh
+node evaluation/BIGYO-reproduce.mjs --check evaluation/BIGYO-aggregate.csv
+```
+
+기말 DB의 **별도 기술 통계**가 필요하면 완료된 독립 SQLite 백업을 대상으로 `python3 export_final_summary.py --db /path/to/backup.sqlite3`를 실행합니다. 데모 계정을 제외한 계정 수, 보존된 투표가 있는 계정 수, 보존 투표 수만 출력합니다. QA는 구분할 수 없고 초기화 시 투표가 삭제되므로 첫 투표 전환율로 해석하지 않습니다.
+
 ## 주요 기능
 
 - 1,000개 밸런스 게임 카드, 사용자별 무작위 순서, 패스와 선택 기록 유지
@@ -20,7 +38,7 @@ HTML/CSS/JavaScript 화면과 FastAPI API, SQLite 데이터베이스로 구성�
 Python 3.14 환경에서 검증했습니다.
 
 ```sh
-git clone https://github.com/iamabluetiger/BIGYO.git
+git clone --branch final-submission https://github.com/iamabluetiger/BIGYO.git
 cd BIGYO
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
@@ -29,6 +47,32 @@ python3 -m venv .venv
 
 <http://127.0.0.1:8767/>에서 접속할 수 있습니다. 서버를 종료하려면 Ctrl+C를 누르세요.
 `index.html`을 파일로 직접 열면 로컬 저장 모드로 실행되며, 서버의 집계나 초대 기능은 연결되지 않습니다.
+
+### Windows (PowerShell)
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m uvicorn server:app --host 127.0.0.1 --port 8767
+```
+
+서버 확인: <http://127.0.0.1:8767/api/health> (정상: ok=true, questions=1000, payoutsEnabled=false). 8767 포트를 이미 사용한다면 새 프로세스를 하나 더 띄우지 말고 기존 서버를 확인하거나 다른 포트를 지정하세요.
+
+## Netlify에 기말 프런트 배포
+
+브라우저 → Netlify의 정적 화면 + 같은 출처의 `/api/*` 함수 → HTTPS 백엔드(ngrok 또는 상시 서버) → FastAPI → 영구 저장소의 SQLite 순서입니다. 브라우저가 다른 도메인의 쿠키에 의존하지 않습니다. 중간 사이트는 별도 프로젝트로 유지합니다.
+
+1. 이 저장소에서 `netlify.toml`이 들어 있는 브랜치를 Netlify의 **새 프로젝트**로 연결합니다. 루트 기준 빌드 명령은 `node scripts/build-site.mjs`, 게시 폴더는 `dist`, Functions 폴더는 `netlify/functions`입니다. Git 연결 또는 Netlify CLI의 빌드 포함 배포를 사용하세요. `dist`만 드래그해서 올리면 API 함수가 없습니다.
+2. 기본 백엔드는 현재 기말 ngrok 주소입니다. 다른 서버로 옮기면 Netlify Functions 환경변수 `BIGYO_API_ORIGIN`을 백엔드의 HTTPS 원점(경로 없이)으로 지정하고 다시 배포하세요. 이 값은 주소이며 자격증명이 아닙니다. 프런트에는 토큰을 넣지 않습니다.
+3. 배포 주소의 `/api/health`에서 카드 1,000개를 확인한 후 새 브라우저로 카드를 선택하고 새로고침해서 기록 유지까지 확인하세요. 원래 ngrok 주소와 Netlify 주소는 서로 다른 쿠키를 사용합니다.
+4. Mac이 자거나 FastAPI·ngrok가 꺼지면 **온라인 투표와 공용 순위는 중단**됩니다. `/practice/`는 서버 없이 예시 카드만 체험하는 별도 페이지이고 실제 데이터에 쓰지 않습니다. 상시 평가를 보장하려면 SQLite 영구 디스크가 있는 상시 백엔드를 사용하세요. 임시 디스크에 운영 DB를 두면 재배포 시 데이터가 사라질 수 있습니다.
+
+빌드와 게이트웨이 검사에는 별도 Node 패키지가 필요 없습니다.
+
+```sh
+node scripts/build-site.mjs
+node --test scripts/gateway.test.mjs
+```
 
 ## 외부 공유
 

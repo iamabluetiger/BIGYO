@@ -10,3 +10,7 @@ ngrok.yml
 *.sqlite3*
 *.db
 .DS_Store
+
+# Generated Netlify build and local CLI state
+dist/
+.netlify/
