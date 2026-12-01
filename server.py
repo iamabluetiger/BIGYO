@@ -216,6 +216,7 @@ def create_app(db_path=None):
                     (SELECT user_id FROM demo_users)""", (inviter,)).fetchone():
                     db.execute("INSERT INTO referrals(referred_id,inviter_id) VALUES (?,?)", (uid, inviter))
             data = snapshot(db, uid)
+        response.headers["X-Bigyo-New-Session"] = "false" if user else "true"
         response.set_cookie(COOKIE, token, max_age=365*86400, httponly=True,
                             secure=request.url.scheme == "https", samesite="lax")
         return data

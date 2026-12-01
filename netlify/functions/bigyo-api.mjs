@@ -24,6 +24,8 @@ export async function gateway(req,context,storeFor){
     if(!out.headers.get('content-type')?.includes('application/json'))return fail(503,'백엔드가 오프라인입니다. 잠시 후 다시 시도해 주세요.');
     const resHeaders=new Headers(responseHeaders);
     const fresh=out.headers.get('set-cookie')?.match(/^bigyo_session=([\w-]{32,128})(?:;|$)/)?.[1];if(fresh && route==='/api/session' && out.ok)resHeaders.set('Set-Cookie',`bigyo_session=${fresh}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+    // UI enrollment differs from analytics: a valid but stale cookie can be replaced by a new account.
+    if(route==='/api/session' && out.ok)resHeaders.set('X-Bigyo-New-Session',String(Boolean(fresh && fresh!==token)));
     // Existing cookies (even stale valid-format ones) can never start a new cohort entry.
     // The practice build is local-only; also exclude same-origin practice-originated requests.
     let practice=false;

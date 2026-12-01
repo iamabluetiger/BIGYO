@@ -1056,14 +1056,39 @@ const QUESTIONS=[
 {"id":"number-flight-20","category":"취향","topic":"여행비 × 이동시간","title":"여행 항공권,\n경유로 돈을 아낄까?","A":["직항 6시간","항공권 60만원","plane"],"B":["경유 10시간","항공권 51만원","wallet"],"insight":"B는 이동시간이 4시간 길고 9만원 저렴한 조건이에요. 숙박이나 환승의 추가 비용은 없다고 가정해요. 질문 속 금액과 시간은 비교를 위한 가정이에요.","baseA":894,"total":1376,"family":"number-flight"}
 ];
 const QUESTION_BY_ID=new Map(QUESTIONS.map(q=>[q.id,q]));
+// Display policy only: immutable question IDs; the server still owns the underlying deck and votes.
+const STARTER_IDS=Object.freeze([
+ 'number-ai-01','ai-prompt-03','ai-speed-04','digital-files-05','ai2',
+ 'ai-control-08','digital-apps-02','ai-output-05','digital-device-06','number-creator-01'
+]);
+const starterSet=new Set(STARTER_IDS), starterUsers=new Set();
+function starterOrder(order){
+ const present=new Set(order);
+ return [...STARTER_IDS.filter(id=>present.has(id)),...order.filter(id=>!starterSet.has(id))];
+}
+// Cache the non-secret presentation bit per pseudonymous ID. sessionStorage can survive a
+// reload when persistent storage is blocked; memory alone still handles later API snapshots.
+function usesStarter(uid,newSession=false){
+ if(!/^[a-f0-9]{24}$/.test(uid||''))return false;
+ if(starterUsers.has(uid))return true;
+ const key='bigyo-starter-v1:'+uid;
+ for(const name of ['localStorage','sessionStorage']){
+  try{if(newSession)window[name].setItem(key,'1');else if(window[name].getItem(key)==='1'){starterUsers.add(uid);return true;}}catch{}
+ }
+ if(newSession)starterUsers.add(uid);
+ return newSession;
+}
 const SERVER=window.BIGYO_SERVER===true;
 const KEY='bigyo-swipe-prototype-v1',WELCOME=1000,REWARD=20,MINIMUM=500,BONUS=10,BOOST_MS=5*60*1000;
 const LEADERBOARD_SAMPLES=[['선택의달인',18420],['퇴근길스와이퍼',12780],['오늘도비교중',9540],['민트초코파',6800],['소소한선택',4320],['고민은짧게',2860],['점심뭐먹지',1420],['산책하는고양이',980],['새벽의선택',540],['첫스와이프',120]];
 const $=id=>document.getElementById(id),fmt=n=>new Intl.NumberFormat('ko-KR').format(n),icon=name=>`<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
-let state={votes:{},withdrawals:[],boostUntil:0,order:[],skipped:[]},storageOK=true;
-try{const saved=SERVER?null:JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&typeof saved.votes==='object'&&saved.votes!==null&&Array.isArray(saved.withdrawals)){for(const q of QUESTIONS){const v=saved.votes[q.id];if(v&&['A','B'].includes(v.choice)&&Number.isFinite(v.at))state.votes[q.id]={choice:v.choice,at:v.at,reward:v.reward===REWARD+BONUS?REWARD+BONUS:REWARD};}state.boostUntil=Number.isFinite(saved.boostUntil)&&saved.boostUntil>0?saved.boostUntil:0;const seen=new Set();if(Array.isArray(saved.order))state.order=saved.order.filter(id=>QUESTION_BY_ID.has(id)&&!seen.has(id)&&seen.add(id));state.skipped=Array.isArray(saved.skipped)?saved.skipped.filter(id=>QUESTION_BY_ID.has(id)&&!state.votes[id]):[];let available=WELCOME+earnedPoints();for(const w of saved.withdrawals){if(w&&typeof w.id==='string'&&Number.isFinite(w.at)&&Number.isSafeInteger(w.amount)&&w.amount>=MINIMUM&&w.amount<=available&&!state.withdrawals.some(x=>x.id===w.id)){state.withdrawals.push(w);available-=w.amount;}}}}catch{storageOK=false;}
-const knownOrder=new Set(state.order);
-state.order.push(...buildDeck(QUESTIONS.filter(q=>!knownOrder.has(q.id))));
+let state={votes:{},withdrawals:[],boostUntil:0,order:[],skipped:[]},storageOK=true,freshPractice=true;
+try{const saved=SERVER?null:JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&typeof saved.votes==='object'&&saved.votes!==null&&Array.isArray(saved.withdrawals)){freshPractice=false;for(const q of QUESTIONS){const v=saved.votes[q.id];if(v&&['A','B'].includes(v.choice)&&Number.isFinite(v.at))state.votes[q.id]={choice:v.choice,at:v.at,reward:v.reward===REWARD+BONUS?REWARD+BONUS:REWARD};}state.boostUntil=Number.isFinite(saved.boostUntil)&&saved.boostUntil>0?saved.boostUntil:0;const seen=new Set();if(Array.isArray(saved.order))state.order=saved.order.filter(id=>QUESTION_BY_ID.has(id)&&!seen.has(id)&&seen.add(id));state.skipped=Array.isArray(saved.skipped)?saved.skipped.filter(id=>QUESTION_BY_ID.has(id)&&!state.votes[id]):[];let available=WELCOME+earnedPoints();for(const w of saved.withdrawals){if(w&&typeof w.id==='string'&&Number.isFinite(w.at)&&Number.isSafeInteger(w.amount)&&w.amount>=MINIMUM&&w.amount<=available&&!state.withdrawals.some(x=>x.id===w.id)){state.withdrawals.push(w);available-=w.amount;}}}}catch{storageOK=false;}
+if(!SERVER){
+ const knownOrder=new Set(state.order);
+ state.order.push(...buildDeck(QUESTIONS.filter(q=>!knownOrder.has(q.id))));
+ if(freshPractice)state.order=starterOrder(state.order);
+}
 let choosing=false,resultTimer,resultFrame,ready=!SERVER,mutating=false,serverOffset=0,serverRanks=null;
 const serverPolls=new Map();
 let view='feed',current=null,skipped=new Set(state.skipped),dialogAction=null,dialogOpener=null,toastTimer;
@@ -1193,7 +1218,7 @@ function amountValue(){const raw=$('withdraw-amount').value.trim();return /^(\d+
 function updateQuote(){const n=amountValue(),valid=Number.isSafeInteger(n)&&n>=0;$('quote-money').textContent=valid?fmt(n)+'P':'—';}
 function openDialog(title,copy,button,action){dialogOpener=document.activeElement;dialogAction=action;$('dialog-title').textContent=title;$('dialog-copy').textContent=copy;$('dialog-confirm').textContent=button;$('confirm-dialog').showModal();$('dialog-cancel').focus();}
 function submitWithdrawal(){openDialog('출금 안내','출금 신청은 추후 지원 예정입니다.','확인',null);$('dialog-confirm').focus();}
-$('main').addEventListener('click',e=>{const button=e.target.closest('button');if(!button||mutating||(choosing&&view==='feed'))return;if(button.dataset.action==='retry'){boot();return;}if(!ready)return;if(button.dataset.choice){choose(button.dataset.choice);return;}if(button.dataset.review){if(SERVER){reviewOnServer(button.dataset.review);}else{current=button.dataset.review;go('feed');}return;}if(button.dataset.amount){$('withdraw-amount').value=fmt(button.dataset.amount==='all'?balance():Number(button.dataset.amount));updateQuote();return;}const action=button.dataset.action;if(action==='invite'){inviteFriend();return;}if(action==='next'){nextQuestion();render();window.scrollTo({top:0,behavior:'instant'});}if(action==='skip'){if(SERVER){serverMutation(()=>api('/api/skip',{question_id:current}),()=>{nextQuestion();render();toast('패스했어요. 포인트는 적립되지 않아요.');});return;}if(current)skipped.add(current);nextQuestion();render();toast('패스했어요. 포인트는 적립되지 않아요.');}if(action==='withdraw')go('withdraw');if(action==='reset')openDialog('처음부터 다시 해볼까요?','내 선택과 출금 신청 기록을 지우고 웰컴 포인트 1,000P로 돌아갑니다. 이 작업은 되돌릴 수 없어요.','기록 초기화',()=>{if(SERVER){serverMutation(()=>api('/api/reset',{}),()=>{serverPolls.clear();serverRanks=null;current=null;nextQuestion();go('feed');toast('내 기록을 초기화했어요.');});return;}state={votes:{},withdrawals:[],boostUntil:0,order:buildDeck(QUESTIONS),skipped:[]};skipped.clear();current=null;save();go('feed');toast('내 기록을 초기화했어요.');});});
+$('main').addEventListener('click',e=>{const button=e.target.closest('button');if(!button||mutating||(choosing&&view==='feed'))return;if(button.dataset.action==='retry'){boot();return;}if(!ready)return;if(button.dataset.choice){choose(button.dataset.choice);return;}if(button.dataset.review){if(SERVER){reviewOnServer(button.dataset.review);}else{current=button.dataset.review;go('feed');}return;}if(button.dataset.amount){$('withdraw-amount').value=fmt(button.dataset.amount==='all'?balance():Number(button.dataset.amount));updateQuote();return;}const action=button.dataset.action;if(action==='invite'){inviteFriend();return;}if(action==='next'){nextQuestion();render();window.scrollTo({top:0,behavior:'instant'});}if(action==='skip'){if(SERVER){serverMutation(()=>api('/api/skip',{question_id:current}),()=>{nextQuestion();render();toast('패스했어요. 포인트는 적립되지 않아요.');});return;}if(current)skipped.add(current);nextQuestion();render();toast('패스했어요. 포인트는 적립되지 않아요.');}if(action==='withdraw')go('withdraw');if(action==='reset')openDialog('처음부터 다시 해볼까요?','내 선택과 출금 신청 기록을 지우고 웰컴 포인트 1,000P로 돌아갑니다. 이 작업은 되돌릴 수 없어요.','기록 초기화',()=>{if(SERVER){serverMutation(()=>api('/api/reset',{}),()=>{serverPolls.clear();serverRanks=null;current=null;nextQuestion();go('feed');toast('내 기록을 초기화했어요.');});return;}state={votes:{},withdrawals:[],boostUntil:0,order:starterOrder(buildDeck(QUESTIONS)),skipped:[]};skipped.clear();current=null;save();go('feed');toast('내 기록을 초기화했어요.');});});
 document.addEventListener('click',e=>{const button=e.target.closest('[data-view]');if(button)go(button.dataset.view);});
 $('main').addEventListener('input',e=>{if(e.target.id==='withdraw-amount'){updateQuote();}});
 $('main').addEventListener('submit',e=>{if(e.target.id==='withdraw-form'){e.preventDefault();submitWithdrawal();}});
@@ -1209,11 +1234,15 @@ async function api(path,body){
   const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Bigyo-Client':'web'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:controller.signal});
   const data=await response.json();
   if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'요청을 처리하지 못했어요. 다시 시도해 주세요.');
+  if(/^\/api\/session(?:\?|$)/.test(path)&&response.headers.get('X-Bigyo-New-Session')==='true')usesStarter(data.userId,true);
   return data;
  }catch(error){if(error instanceof TypeError||error.name==='AbortError')throw new Error('서버 연결을 확인하고 다시 시도해 주세요.');throw error;}
  finally{clearTimeout(timer);}
 }
-function applyServerState(data){state=data;skipped=new Set(data.skipped);serverOffset=data.serverNow-Date.now();}
+function applyServerState(data){
+ state=usesStarter(data.userId)?{...data,order:starterOrder(data.order)}:data;
+ skipped=new Set(data.skipped);serverOffset=data.serverNow-Date.now();
+}
 async function serverMutation(request,done){
  if(mutating)return;mutating=true;
  try{const data=await request();applyServerState(data.state||data);mutating=false;done(data);}
@@ -1246,7 +1275,7 @@ setInterval(updateBoostUI,1000);
 async function refreshServerState(){
  if(!SERVER||!ready||choosing||mutating||document.hidden)return;
  const revision=state.serverNow;
- try{const data=await api('/api/state');if(choosing||mutating||state.serverNow!==revision)return;const unanswered=current&&!state.votes[current];applyServerState(data);$('header-balance').textContent=fmt(balance())+' P';if(view==='feed'&&unanswered&&state.votes[current]){nextQuestion();render();}else if(view==='wallet')renderWallet();updateBoostUI();}
+ try{const data=await api('/api/state');if(choosing||mutating||state.serverNow!==revision)return;const unanswered=current&&!state.votes[current];applyServerState(data);$('header-balance').textContent=fmt(balance())+' P';if(view==='feed'&&unanswered&&(state.votes[current]||skipped.has(current))){nextQuestion();render();}else if(view==='wallet')renderWallet();updateBoostUI();}
  catch{}
 }
 document.addEventListener('visibilitychange',()=>{updateBoostUI();if(!document.hidden)refreshServerState();});
