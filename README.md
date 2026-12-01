@@ -17,7 +17,13 @@ HTML/CSS/JavaScript 화면과 FastAPI API, SQLite 데이터베이스로 구성�
 
 ## 실행
 
-Python 3.14 환경에서 검증했습니다.
+### 기본 환경
+
+- **준비할 것:** 아래 명령은 macOS·Linux 셸 기준입니다. 저장소를 내려받을 Git과 `venv`·`pip`를 쓸 수 있는 Python 3이 필요합니다. 검증한 버전은 Python 3.14입니다.
+- **SQLite:** Python 표준 라이브러리의 `sqlite3`를 사용합니다. SQLite 명령줄 도구나 별도 DB 서버를 설치할 필요가 없습니다. 첫 실행 때 `.data/bigyo.sqlite3` 파일과 테이블이 자동으로 만들어지므로 DB 계정이나 비밀번호도 필요 없습니다.
+- **그 밖의 설정:** FastAPI와 Uvicorn은 아래 `pip install` 명령으로 설치합니다. 로컬 실행에는 Node.js, `.env` 파일, API 키가 필요 없습니다. ngrok은 [외부 공유](#외부-공유)할 때만 필요합니다.
+
+### 로컬 서버 실행
 
 ```sh
 git clone https://github.com/iamabluetiger/BIGYO.git
