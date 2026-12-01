@@ -1,33 +1,65 @@
-# BIGYO
+# BIGYO | 설치 및 실행 안내
 
-A/B 카드를 스와이프로 고르고, 선택 결과와 포인트를 비교하는 웹 앱입니다.
-HTML/CSS/JavaScript 화면과 FastAPI API, SQLite 데이터베이스로 구성했습니다.
+**준비물: Git, Python 3.13, 웹 브라우저.** 설치할 때만 인터넷 연결이 필요합니다. 로컬에서는 FastAPI 하나가 화면과 API를 함께 제공합니다. 프런트엔드를 따로 빌드할 필요가 없고, Node.js·API 키·Google 또는 Netlify 계정도 필요 없습니다. SQLite DB는 첫 실행 때 자동으로 생성됩니다.
 
-## 평가자를 위한 3분 데모
+## 1. 소스 받기
 
-1. 아래 **실행** 절차로 서버를 시작합니다. 로컬 실행과 테스트에는 로그인·유료 API·인증키가 필요 없습니다.
-2. 브라우저에서 카드를 한 번 선택합니다. 1,000P에서 1,020P로 바뀌고 A/B 비율이 나타납니다(보너스 없는 새 세션). 내역을 열고 새로고침해 기록이 유지되는지 확인합니다.
-3. 포인트 페이지에서 초대 링크를 복사해 **다른 브라우저의 새 세션**으로 엽니다. 친구가 첫 카드를 고른 뒤 원래 브라우저로 돌아가 새로고침하면 5분간 카드당 30P로 표시됩니다. 현금 출금은 구현 범위가 아닙니다.
-
-### 어떤 DB인가요?
-
-기말 서비스의 투표·포인트 원장은 **SQLite**입니다. 운영 Netlify는 첫 선택 지표만 별도 Blobs에 기록하고, 제출용 스프레드시트는 [운영 일별 CSV](https://bigyo-final-2026.netlify.app/api/final-daily.csv)의 **날짜별 합계**만 읽습니다. 브라우저나 FastAPI는 시트에 투표를 쓰지 않으며 원본 방문 로그·운영 DB·세션 정보는 제출하지 않습니다.
-
-- **기말_검증**: 평가자에게 공개할 요약 탭입니다. 신규 비QA 세션의 시작 수, 10분 내 첫 선택 수, 관찰 중인 수와 일별 추이를 표시합니다. 고정 마감 후에만 30% 기준 단측 정확 이항검정을 1회 실시합니다. 통합 문서 전체가 아니라 이 탭만 게시합니다.
-- **기말_일별DB**: 같은 KST 날짜의 행을 갱신하는 검산용 집계 탭입니다. 일반 시작·성공·관찰 중과 별도의 QA 시작·성공을 보관합니다. 원시 사용자 DB가 아닙니다.
-- 동기화 코드는 [evaluation/FinalSync.gs](evaluation/FinalSync.gs)입니다. 실제 수집에는 Blobs가 동작하는 **운영 Netlify Functions 배포**, 접속 가능한 FastAPI, 운영 CSV의 정상 응답이 필요합니다. 로컬 빌드·예시 화면·정적 파일 업로드만으로는 수집되지 않습니다. 운영자는 스크립트 편집기에서 대상 시트 ID를 설정한 뒤 `BIGYO_setupFinal`을 한 번 실행·승인해 15분 트리거를 설치합니다. Apps Script를 웹 앱으로 배포할 필요는 없습니다.
-
-**중간 버전의 맞춤 비교 요청 버튼 실험**은 이 기말 지표와 별개입니다. 결과는 2/61(3.28%), 단측 정확 이항검정 p=0.0491이지만 로그 순서를 요구하면 2/60, p=0.0530으로 달라집니다. 반복 조회한 탐색 결과이며 기말 카드 수요나 수익성의 증거가 아닙니다.
-
-중간 실험의 기존 집계에서 이항검정을 재현하려면 Node.js 22 이상에서 다음 명령을 실행합니다.
+터미널(macOS/Linux) 또는 PowerShell(Windows)에서 아래 두 줄을 실행하세요. 제출본은 기본 브랜치가 아닌 **`final-submission` 브랜치**에 있습니다.
 
 ```sh
-node evaluation/BIGYO-reproduce.mjs --check evaluation/BIGYO-aggregate.csv
+git clone --branch final-submission --single-branch https://github.com/iamabluetiger/BIGYO.git
+cd BIGYO
 ```
 
-기말 DB의 **별도 기술 통계**가 필요하면 완료된 독립 SQLite 백업을 대상으로 `python3 export_final_summary.py --db /path/to/backup.sqlite3`를 실행합니다. 데모 계정을 제외한 계정 수, 보존된 투표가 있는 계정 수, 보존 투표 수만 출력합니다. QA는 구분할 수 없고 초기화 시 투표가 삭제되므로 첫 투표 전환율로 해석하지 않습니다.
+## 2. 설치하고 실행하기
 
-## 주요 기능
+**macOS / Linux**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+./start.sh
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$env:PYTHONUTF8 = "1"
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8767
+```
+
+## 3. 브라우저로 접속하고 첫 투표 확인하기
+
+1. 서버를 실행한 터미널을 열어 둔 채 **[http://127.0.0.1:8767/](http://127.0.0.1:8767/)** 에 접속하세요. `index.html`을 더블클릭하면 서버에 연결되지 않습니다.
+2. 새 브라우저 세션의 첫 카드는 **월 1만원에 가벼운 모델 100회 vs 고성능 모델 10회**입니다. 카드를 밀거나 A/B 버튼을 누르면 선택 비율이 표시되고, 기본 잔액이 **1,000P에서 1,020P**로 바뀝니다.
+3. **내 선택**에서 방금 고른 답을 확인하세요. 새로고침한 뒤 같은 메뉴에 다시 들어가도 기록과 잔액이 남으면 화면·API·DB가 함께 동작한 것입니다. 종료하려면 터미널에서 `Ctrl+C`를 누르세요.
+
+**접속이 안 될 때:** [서버 상태](http://127.0.0.1:8767/api/health)의 정상 응답은 `{"ok":true,"questions":1000,"payoutsEnabled":false}`입니다. `Address already in use`가 뜨면 기존 프로세스를 종료할 필요 없이 위 서버 실행 명령을 다른 포트로 바꾸세요. macOS/Linux는 `.venv/bin/python -m uvicorn server:app --host 127.0.0.1 --port 8768`, Windows는 위 명령의 `--port 8767`을 `--port 8768`로 바꿉니다. 이때는 [http://127.0.0.1:8768/](http://127.0.0.1:8768/)로 접속하세요.
+
+**설치 없이 볼 때:** 새 시크릿 창에서 [평가용 온라인 데모](https://bigyo-final-2026.netlify.app/?bigyo_qa=1)를 열면 평가용 투표는 일반 참여자 지표와 분리됩니다. 운영 백엔드가 꺼져 있다면 위의 로컬 실행을 사용하세요. [화면만 체험하기](https://bigyo-final-2026.netlify.app/practice/)는 예시 데이터만 쓰므로 서버 저장 여부는 확인할 수 없습니다.
+
+### 선택 사항: Netlify용 프런트엔드 빌드
+
+배포용 파일도 확인하려는 경우에만 **저장소 루트**에서 실행하세요(Node.js 22.13 이상, 22.x 권장). 최초 패키지 설치에는 인터넷 연결이 필요합니다.
+
+```sh
+npm ci
+npm run build
+```
+
+결과는 `dist/index.html`(서비스)과 `dist/practice/index.html`(예시 체험)입니다. 이 명령은 배포하지 않습니다. 온라인 투표에는 정적 파일 외에 Netlify Functions와 FastAPI가 필요합니다.
+
+---
+
+## 프로젝트 소개
+
+기업은 구매나 클릭 기록으로 무엇을 골랐는지는 알 수 있지만, 같은 조건에서 어떤 대안을 더 선호하는지는 알기 어렵습니다. BIGYO는 이 질문을 긴 설문 대신 **두 선택지 중 하나를 고르는 카드**로 제시합니다. 참여자는 게임처럼 답하고 포인트와 선택 비율을 확인합니다.
+
+기업용 모델은 **질문을 의뢰한 기업에 개인별 기록 대신 선택지별 응답 수와 비율을 제공하고, 의뢰비 일부를 응답자 보상으로 나누는 구조**입니다. 현재 구현된 보상은 앱 안의 포인트입니다. 기업 결제, 현금 지급, 출금은 구현하지 않았습니다.
+
+### 참여자가 이용하는 기능
 
 - 1,000개 밸런스 게임 카드: 새 세션은 AI·작업 도구 10장으로 시작하고, 이후에는 사용자별 무작위 순서로 진행합니다. 기존 덱과 패스·선택 기록은 유지합니다.
 - 왼쪽 A / 오른쪽 B 스와이프와 버튼 선택, 2초 결과 표시 및 다음 카드 전환
@@ -39,49 +71,8 @@ node evaluation/BIGYO-reproduce.mjs --check evaluation/BIGYO-aggregate.csv
 기존 신청 기록은 보존하며 `received` 상태는 지급 완료를 의미하지 않습니다. 실제 계좌 정보는 수집하지 않습니다.
 초대는 브라우저별 익명 세션을 기준으로 하므로 계정 인증·부정 가입 방지까지 구현한 상태는 아닙니다.
 
-## 실행
-
-Python 3.14 환경에서 검증했습니다.
-
-```sh
-git clone --branch final-submission https://github.com/iamabluetiger/BIGYO.git
-cd BIGYO
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-./start.sh
-```
-
-<http://127.0.0.1:8767/>에서 접속할 수 있습니다. 서버를 종료하려면 Ctrl+C를 누르세요.
-`index.html`을 파일로 직접 열면 로컬 저장 모드로 실행되며, 서버의 집계나 초대 기능은 연결되지 않습니다.
-
-### Windows (PowerShell)
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn server:app --host 127.0.0.1 --port 8767
-```
-
-서버 확인: <http://127.0.0.1:8767/api/health> (정상: ok=true, questions=1000, payoutsEnabled=false). 8767 포트를 이미 사용한다면 새 프로세스를 하나 더 띄우지 말고 기존 서버를 확인하거나 다른 포트를 지정하세요.
-
-## Netlify에 기말 프런트 배포
-
-브라우저 → Netlify의 정적 화면 + 같은 출처의 `/api/*` 함수 → HTTPS 백엔드(ngrok 또는 상시 서버) → FastAPI → 영구 저장소의 SQLite 순서입니다. 브라우저가 다른 도메인의 쿠키에 의존하지 않습니다. 중간 사이트는 별도 프로젝트로 유지합니다.
-
-1. 이 저장소에서 `netlify.toml`이 들어 있는 브랜치를 Netlify의 **새 프로젝트**로 연결합니다. 루트 기준 빌드 명령은 `node scripts/build-site.mjs`, 게시 폴더는 `dist`, Functions 폴더는 `netlify/functions`입니다. Git 연결 또는 Netlify CLI의 빌드 포함 배포를 사용하세요. `dist`만 드래그해서 올리면 API 함수가 없습니다.
-2. 기본 백엔드는 현재 기말 ngrok 주소입니다. 다른 서버로 옮기면 Netlify Functions 환경변수 `BIGYO_API_ORIGIN`을 백엔드의 HTTPS 원점(경로 없이)으로 지정하고 다시 배포하세요. 이 값은 주소이며 자격증명이 아닙니다. 프런트에는 토큰을 넣지 않습니다.
-3. 배포 주소의 `/api/health`에서 카드 1,000개를 확인한 후 운영 점검은 새 시크릿 창에서 `/?bigyo_qa=1`로 시작해 카드를 선택하고 새로고침해서 기록 유지까지 확인하세요. 원래 ngrok 주소와 Netlify 주소는 서로 다른 쿠키를 사용합니다.
-4. Mac이 자거나 FastAPI·ngrok가 꺼지면 **온라인 투표와 공용 순위는 중단**됩니다. `/practice/`는 서버 없이 예시 카드만 체험하는 별도 페이지이고 실제 데이터에 쓰지 않습니다. 상시 평가를 보장하려면 SQLite 영구 디스크가 있는 상시 백엔드를 사용하세요. 임시 디스크에 운영 DB를 두면 재배포 시 데이터가 사라질 수 있습니다.
-
-Node.js 22.13 이상(22.x 권장), npm, 고정된 패키지 잠금 파일을 사용합니다. 아래는 배포하지 않는 로컬 검사입니다. 최초 설치 시 npm 레지스트리 연결이 필요합니다.
-
-```sh
-npm ci
-npm test
-npm run build
-NETLIFY_CLI_TELEMETRY_DISABLED=1 npx --yes --package=netlify-cli@27.22.0 -- netlify build --offline --context production
-node scripts/verify-bundle.mjs
-```
+<details>
+<summary>신규 방문자의 첫 10장 구성과 기존 기록 보존 방식</summary>
 
 ### 첫 10장을 보는 대상과 순서
 
@@ -104,7 +95,21 @@ node scripts/verify-bundle.mjs
 - **표시 순서**: 브라우저는 익명 사용자 ID별 `bigyo-starter-v1:<ID>`에 값 `1`만 저장합니다. 인증 쿠키는 여전히 HttpOnly입니다. 새로고침은 localStorage(차단 시 sessionStorage)를 사용하고 두 저장소 모두 차단되면 해당 페이지 메모리에서만 유지합니다. 세션, 투표, 패스, 초기화, 주기적 상태 조회 등 모든 스냅숏에서 같은 사용자에게만 표시 순서를 적용합니다. 표시 대상 10장을 제외한 나머지 990장의 상대 순서와 서버 원본 덱은 변하지 않습니다. 패스·선택 처리는 원래 ID를 그대로 씁니다.
 - **예시 체험**: `/practice/`는 API 없이 예시 결과를 보여줍니다. 새 로컬 덱(명시적 초기화 포함)만 같은 순서로 시작하며 이전에 저장한 덱은 재정렬하지 않습니다.
 
-### 기말 신규 세션의 첫 선택 지표
+</details>
+
+## 가설과 데이터
+
+**가설:** 신규 비QA 세션 중 10분 안에 첫 유효 투표를 하는 비율이 30%를 초과한다. 조회만으로는 선호 데이터가 생기지 않으므로 첫 투표를 지표로 삼습니다. 30%는 잠정 기준이며, 이 검정으로 기업의 구매 의향이나 보상의 효과를 판단하지 않습니다.
+
+### 데이터가 저장되는 곳
+
+기말 서비스의 투표·포인트 원장은 **SQLite**입니다. 운영 Netlify는 첫 선택 지표만 별도 Blobs에 기록하고, 제출용 스프레드시트는 [운영 일별 CSV](https://bigyo-final-2026.netlify.app/api/final-daily.csv)의 **날짜별 합계**만 읽습니다. 브라우저나 FastAPI는 시트에 투표를 쓰지 않으며 원본 방문 로그·운영 DB·세션 정보는 제출하지 않습니다.
+
+- **기말_검증**: 평가자에게 공개할 요약 탭입니다. 신규 비QA 세션의 시작 수, 10분 내 첫 선택 수, 관찰 중인 수와 일별 추이를 표시합니다. 고정 마감 후에만 30% 기준 단측 정확 이항검정을 1회 실시합니다. 통합 문서 전체가 아니라 이 탭만 게시합니다.
+- **기말_일별DB**: 같은 KST 날짜의 행을 갱신하는 검산용 집계 탭입니다. 일반 시작·성공·관찰 중과 별도의 QA 시작·성공을 보관합니다. 원시 사용자 DB가 아닙니다.
+- 동기화 코드는 [evaluation/FinalSync.gs](evaluation/FinalSync.gs)입니다. 실제 수집에는 Blobs가 동작하는 **운영 Netlify Functions 배포**, 접속 가능한 FastAPI, 운영 CSV의 정상 응답이 필요합니다. 로컬 빌드·예시 화면·정적 파일 업로드만으로는 수집되지 않습니다. 운영자는 스크립트 편집기에서 대상 시트 ID를 설정한 뒤 `BIGYO_setupFinal`을 한 번 실행·승인해 15분 트리거를 설치합니다. Apps Script를 웹 앱으로 배포할 필요는 없습니다.
+
+### 수집 범위와 해석
 
 **실험 중 노출 변경 주의**: 2026-12-01 14:09 KST부터 신규 세션에 첫 10장 고정 순서를 적용했습니다. 변경 직전 관측치는 QA 제외 신규 세션 4건, 관측된 10분 내 첫 선택 0건입니다. 이 수치는 당시의 누적 관측값이며 개선 효과를 확인한 결과가 아닙니다. 전후 신규 세션은 첫 카드 및 유입 경로가 다를 수 있습니다. 일별 CSV에는 노출 버전이 없으므로 같은 날 전후를 정확히 나눌 수 없고, 전후 전환율 차이를 AI 카드의 인과 효과로 보지 않습니다. 집계 정의·QA 분리·마감 및 사전 지정 검정은 그대로 유지합니다.
 
@@ -114,21 +119,17 @@ node scripts/verify-bundle.mjs
 - 운영 Functions v2의 기본 인증으로 사이트 범위 Netlify Blobs를 사용합니다(별도 토큰 설정 불필요). 비공개 키는 무작위 96비트 서버 ID의 도메인 분리 SHA-256 해시입니다. 시작·최초 성공 시각과 QA 여부만 저장하며, IP·원본 ID·토큰·ref·기기·카드/선택·연락처는 기록하지 않습니다. 브라우저가 보고한 성공은 받지 않습니다.
 - 집계 읽기 실패는 **503**이며 0으로 해석하지 않습니다. 원장과 계측은 서로 다른 저장소이므로 계측 쓰기 장애 시 앱은 정상 응답하고 관측이 누락될 수 있습니다. 개인 정보 없는 함수 경고를 확인하고 장애 중 집계는 완전한 표본으로 해석하지 마세요. 과거 방문을 SQLite에서 소급 편입하지 않습니다.
 
-## 외부 공유
+### 중간 실험과 별도 통계
 
-FastAPI를 실행한 상태에서 다른 터미널을 열어 연결합니다.
+**중간 버전의 맞춤 비교 요청 버튼 실험**은 이 기말 지표와 별개입니다. 결과는 2/61(3.28%), 단측 정확 이항검정 p=0.0491이지만 로그 순서를 요구하면 2/60, p=0.0530으로 달라집니다. 반복 조회한 탐색 결과이며 기말 카드 수요나 수익성의 증거가 아닙니다.
+
+중간 실험의 기존 집계에서 이항검정을 재현하려면 Node.js 22 이상에서 다음 명령을 실행합니다.
 
 ```sh
-brew install ngrok
-.venv/bin/python tunnel.py
+node evaluation/BIGYO-reproduce.mjs --check evaluation/BIGYO-aggregate.csv
 ```
 
-[ngrok 대시보드](https://dashboard.ngrok.com/get-started/your-authtoken)의 본인 인증 토큰을
-숨김 입력란에 붙여 넣습니다. 토큰은 파일이나 명령줄 인수에 저장하지 않고 ngrok 프로세스에
-환경 변수로 전달합니다. 접속 주소는 <http://127.0.0.1:4040>에서 확인합니다.
-
-Mac과 FastAPI·ngrok 프로세스가 실행 중이어야 외부에서 접속할 수 있습니다.
-상시 운영에는 별도 서버 호스팅이 필요합니다. [ngrok 공식 안내](https://ngrok.com/docs/start)
+기말 DB의 **별도 기술 통계**가 필요하면 완료된 독립 SQLite 백업을 대상으로 `python3 export_final_summary.py --db /path/to/backup.sqlite3`를 실행합니다. 데모 계정을 제외한 계정 수, 보존된 투표가 있는 계정 수, 보존 투표 수만 출력합니다. QA는 구분할 수 없고 초기화 시 투표가 삭제되므로 첫 투표 전환율로 해석하지 않습니다.
 
 ## DB와 사용자
 
@@ -189,12 +190,16 @@ SQLite WAL 모드이므로 실행 중인 DB 백업에는 SQLite `.backup` 또는
 직접 보너스를 지급하던 `/api/demo/boost`는 410을 반환하며 더 이상 적립하지 않습니다.
 초대받은 친구의 첫 선택으로만 보너스가 시작되고, 진행 중인 보너스 시간은 중복 연장되지 않습니다.
 
-## 검증
+## 자동 테스트 (선택)
+
+저장소 루트에서 실행합니다(macOS/Linux 기준). Windows에서는 `.venv/bin/python` 대신 `.\.venv\Scripts\python.exe`를 사용하세요.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
+
+웹 화면과 게이트웨이 테스트: 선택 사항의 `npm ci`를 실행한 뒤 `npm test`를 실행하세요.
 
 중복·동시 적립, 출금 요청 시 잔액·기록 보존, 초대 자격과 중복 지급 방지, 보너스 만료,
 서버 재실행 후 DB 유지, 사용자 분리, 출처 검사, 비공개 파일 접근 차단,
@@ -202,3 +207,35 @@ SQLite WAL 모드이므로 실행 중인 DB 백업에는 SQLite `.backup` 또는
 
 실제 지급을 도입하려면 사용자 인증·계정 복구, 광고 정산 재원, 출금 심사 및 지급 사업자
 연동, 부정 적립 방지, 운영 서버·백업 정책을 추가해야 합니다.
+
+## 운영 배포 (선택)
+
+브라우저 → Netlify의 정적 화면 + 같은 출처의 `/api/*` 함수 → HTTPS 백엔드(ngrok 또는 상시 서버) → FastAPI → 영구 저장소의 SQLite 순서입니다. 브라우저가 다른 도메인의 쿠키에 의존하지 않습니다. 중간 사이트는 별도 프로젝트로 유지합니다.
+
+1. 이 저장소에서 `netlify.toml`이 들어 있는 브랜치를 Netlify의 **새 프로젝트**로 연결합니다. 루트 기준 빌드 명령은 `node scripts/build-site.mjs`, 게시 폴더는 `dist`, Functions 폴더는 `netlify/functions`입니다. Git 연결 또는 Netlify CLI의 빌드 포함 배포를 사용하세요. `dist`만 드래그해서 올리면 API 함수가 없습니다.
+2. 다른 서버로 옮기면 Netlify Functions 환경변수 `BIGYO_API_ORIGIN`을 백엔드의 HTTPS 원점(경로 없이)으로 지정하고 다시 배포하세요. 이 값은 주소이며 자격증명이 아닙니다. 프런트에는 토큰을 넣지 않습니다.
+3. 배포 주소의 `/api/health`에서 카드 1,000개를 확인한 후 운영 점검은 새 시크릿 창에서 `/?bigyo_qa=1`로 시작해 카드를 선택하고 새로고침해서 기록 유지까지 확인하세요. 원래 ngrok 주소와 Netlify 주소는 서로 다른 쿠키를 사용합니다.
+4. Mac이 자거나 FastAPI·ngrok가 꺼지면 **온라인 투표와 공용 순위는 중단**됩니다. `/practice/`는 서버 없이 예시 카드만 체험하는 별도 페이지이고 실제 데이터에 쓰지 않습니다. 상시 평가를 보장하려면 SQLite 영구 디스크가 있는 상시 백엔드를 사용하세요. 임시 디스크에 운영 DB를 두면 재배포 시 데이터가 사라질 수 있습니다.
+
+위의 선택 사항대로 `npm ci`를 마친 뒤 함수 번들까지 확인하려면 아래 명령을 실행하세요(macOS/Linux, `unzip` 필요). 이 검사는 배포하지 않습니다.
+
+```sh
+NETLIFY_CLI_TELEMETRY_DISABLED=1 npx --yes --package=netlify-cli@27.22.0 -- netlify build --offline --context production
+node scripts/verify-bundle.mjs
+```
+
+### 직접 운영한 서버의 외부 접속 (선택)
+
+FastAPI를 실행한 상태에서 다른 터미널을 열어 연결합니다.
+
+```sh
+brew install ngrok
+.venv/bin/python tunnel.py
+```
+
+[ngrok 대시보드](https://dashboard.ngrok.com/get-started/your-authtoken)의 본인 인증 토큰을
+숨김 입력란에 붙여 넣습니다. 토큰은 파일이나 명령줄 인수에 저장하지 않고 ngrok 프로세스에
+환경 변수로 전달합니다. 접속 주소는 <http://127.0.0.1:4040>에서 확인합니다.
+
+Mac과 FastAPI·ngrok 프로세스가 실행 중이어야 외부에서 접속할 수 있습니다.
+상시 운영에는 별도 서버 호스팅이 필요합니다. [ngrok 공식 안내](https://ngrok.com/docs/start)
